@@ -1,0 +1,26 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        # 3.11: the library alone (the devstack's servers need 3.12, so its
+        # tests skip). 3.12: everything, against a real HAPS on the runner.
+        include:
+          - python: "3.11"
+            extras: ""
+          - python: "3.12"
+            extras: "--extra devstack"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+      - name: Install
+        run: uv sync --locked --python ${{ matrix.python }} ${{ matrix.extras }}
+      - name: Tests
+        run: uv run --no-sync python -m pytest -q -rs

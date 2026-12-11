@@ -1,0 +1,39 @@
+[project]
+name = "execution-kit"
+version = "0.1.0"
+description = "Run scientific applications through four verbs (submit, poll, fetch, cancel), with HAPS as the transport, and keep one exact record of every job."
+readme = "README.md"
+license = {text = "MIT"}
+requires-python = ">=3.11"
+dependencies = [
+    "haps-client>=0.5,<0.6",
+    "pydantic>=2.6",
+]
+
+[project.optional-dependencies]
+# A HAPS on this machine — ebservice, ebuffer and a trivial `echo` runtime —
+# for development and for the integration tests. ebservice requires 3.12.
+devstack = [
+    "ebservice>=0.3.0; python_version >= '3.12'",
+    "ebuffer>=0.3.0; python_version >= '3.12'",
+    "haps-runtime-executor>=0.5,<0.6",
+    "uvicorn>=0.30",
+]
+
+[project.scripts]
+execution-kit-devstack = "execution_kit.devstack.__main__:main"
+
+[dependency-groups]
+dev = ["pytest>=8.0"]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/execution_kit"]
+
+[tool.pytest.ini_options]
+minversion = "8.0"
+testpaths = ["tests"]
+markers = ["devstack: needs a local HAPS (the devstack extra); skipped without it"]
