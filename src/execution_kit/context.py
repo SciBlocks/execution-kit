@@ -31,6 +31,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import logging
 import os
 import threading
 from collections.abc import Callable
@@ -44,6 +45,8 @@ from .collect import advance
 from .haps import HapsBackend, Target
 from .model import JobRecord
 from .store import JobStore
+
+log = logging.getLogger(__name__)
 
 BackendFor = Callable[[str | None], Backend | None]
 
@@ -235,6 +238,8 @@ def advance_job(context: Context, record: JobRecord) -> JobRecord:
         if not current.destination or not context.may_write(Path(current.destination)):
             # Checked at submission already: a record edited since must not
             # choose where the collector writes.
+            log.error("%s: outputs may not be written into %r; not collected",
+                      current.handle, current.destination)
             return current
         updated = advance(current, backend, Path(current.destination))
         if updated != current:
