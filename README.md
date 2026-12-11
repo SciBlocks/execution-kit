@@ -56,6 +56,45 @@ A `JobStore` keeps one JSON file per job. It is the only place these facts
 live: read them there, never from a transport's files or from what a tool told
 a model.
 
+## Agent tools
+
+`execution_kit.tools` gives an agent the four verbs as native tools —
+`run_applications`, `run_submit`, `run_result`, `run_cancel` — for any host
+that binds the agent's working directory as `_root` (agent-slapsci does). A
+pack names them like any other tool:
+
+```yaml
+native:
+  - module: execution_kit.tools
+    functions: [run_applications, run_submit, run_result, run_cancel]
+```
+
+There is no target argument and no credential in any call: where a job runs
+is the user's choice, and a **resolver** turns the agent's working directory
+into a target, a key and a job registry.
+
+- **On your own machine**, with no resolver installed, the tools read
+  `~/.config/execution-kit/` (or `$EXECUTION_KIT_HOME`): `targets.json`
+  declares the targets and the default one, `keys/<target>` holds each key,
+  `jobs/` is the registry.
+- **A platform** serving several users installs its own with
+  `execution_kit.set_resolver(fn)`, where `fn(root) -> Context`: the user
+  comes from `root`, and their target and key from the platform's stores. The
+  key stays in the host process; the tools never return it.
+
+```json
+{"default": "laptop",
+ "targets": {"laptop": {"ebservice_url": "https://…/api/v1",
+                        "ebuffer_url": "https://…/api/v1",
+                        "publisher": "maintainer@example.org"}}}
+```
+
+The resolver lives in `execution_kit.context`, imported by name, so a copy of
+`tools.py` loaded by path (agent-slapsci's `file:` spelling builds a fresh
+module object per entry) still sees the one the host installed. Outputs come
+back into the directory the inputs were sent from; `run_result` collects them
+when asked, and a host running a `Collector` collects them anyway.
+
 ## Decisions worth knowing
 
 - **Arguments by name.** The HAPS server checks how many arguments a job has,

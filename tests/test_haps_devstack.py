@@ -151,3 +151,33 @@ def test_outputs_whose_buffer_is_gone_are_recorded_as_lost_not_collected(
     assert not done.collected
     assert done.collection_error and "not collected in time" in done.collection_error
     assert done.settled, "lost for good: not polled for ever"
+
+
+def test_the_agent_tools_run_a_job_on_a_real_haps(stack, tmp_path, monkeypatch):
+    """run_* through the default, single-user resolver: targets.json and a key file."""
+    import json as _json
+
+    from execution_kit import set_resolver, tools
+
+    target = stack.target()
+    home = tmp_path / "home"
+    (home / "keys").mkdir(parents=True)
+    (home / "targets.json").write_text(_json.dumps({"default": "devstack", "targets": {"devstack": {
+        "ebservice_url": target.ebservice_url, "ebuffer_url": target.ebuffer_url,
+        "publisher": target.publisher, "username": target.username}}}))
+    (home / "keys" / "devstack").write_text(target.password.get_secret_value())
+    monkeypatch.setenv("EXECUTION_KIT_HOME", str(home))
+    set_resolver(None)
+    work = tmp_path / "work"
+    (work / "run").mkdir(parents=True)
+    (work / "run" / "h2.yaml").write_text("dft: {hgrids: 0.4}\n")
+
+    listed = tools.run_applications(_root=str(work))
+    out = tools.run_submit("echo", {"text": "bonjour", "delay_s": "0"}, directory="run",
+                           files=["h2.yaml"], _root=str(work))
+    handle = out.split()[1].rstrip(":")
+    report = tools.run_result(handle, wait_s=120, _root=str(work))
+
+    assert "echo" in listed and "served" in listed, listed
+    assert report.startswith("[COMPLETED]"), report
+    assert (work / "run" / "args.txt").read_text().split() == ["bonjour", "0"]
