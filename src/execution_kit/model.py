@@ -92,6 +92,9 @@ class JobRecord(BaseModel):
     #: The transport ("haps", "fake") and the execution target it went to.
     backend: str
     target: str
+    #: Where the transport is (the ebservice URL, for HAPS). The target's name
+    #: is the user's label and may later point elsewhere; this does not move.
+    endpoint: str = ""
     #: The transport's own id for the job.
     job_id: str
     #: The application as it was when the job was submitted.

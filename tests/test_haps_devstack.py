@@ -86,6 +86,7 @@ def test_a_job_goes_out_whole_and_comes_back_whole(backend, run_dir, tmp_path):
         {"inputs.tar.gz": {"h2.yaml": run_dir / "h2.yaml",
                            "sub/posinp.xyz": run_dir / "sub" / "posinp.xyz"}}))
     assert record.argv == ["hello", "0"]
+    assert record.endpoint == backend.target_config.ebservice_url
 
     destination = tmp_path / "results"
     deadline = time.monotonic() + 60

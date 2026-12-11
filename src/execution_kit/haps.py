@@ -227,7 +227,8 @@ class HapsBackend:
                     pass
             raise _error(f"submitting to {app.ref}", exc) from exc
         record = JobRecord(
-            handle=new_handle(), backend=self.kind, target=self.target, job_id=job.uuid,
+            handle=new_handle(), backend=self.kind, target=self.target,
+            endpoint=self.target_config.ebservice_url, job_id=job.uuid,
             application=app, arguments=dict(arguments), argv=ordered, inputs=digests,
             input_buffers=input_buffers, tags=all_tags,
         )

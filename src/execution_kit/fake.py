@@ -90,7 +90,8 @@ class FakeBackend:
         job_id = uuid.uuid4().hex
         self._jobs[job_id] = _Job(app=app, arguments=dict(arguments), buffers=buffers)
         return JobRecord(
-            handle=new_handle(), backend=self.kind, target=self.target, job_id=job_id,
+            handle=new_handle(), backend=self.kind, target=self.target,
+            endpoint=f"fake://{self.target}", job_id=job_id,
             application=app, arguments=dict(arguments), argv=ordered,
             inputs={name: file_digests(inputs[name]) for name in app.inputs},
             input_buffers={name: archive.digest(data) for name, data in buffers.items()},

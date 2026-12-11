@@ -1,6 +1,6 @@
 [project]
 name = "execution-kit"
-version = "0.1.0"
+version = "0.1.1"
 description = "Run scientific applications through four verbs (submit, poll, fetch, cancel), with HAPS as the transport, and keep one exact record of every job."
 readme = "README.md"
 license = {text = "MIT"}
