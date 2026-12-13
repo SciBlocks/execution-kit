@@ -241,10 +241,36 @@ class HapsBackend:
         except MessageException as exc:
             raise _error(f"reading job {record.job_id}", exc) from exc
 
+    def _release(self, uuids, what: str, record: JobRecord) -> None:
+        """Delete buffers nothing will read again. Best effort: they expire anyway.
+
+        Buffers are not free while they live. Measured on a shared test server:
+        an account holding 7 output buffers of 256 MB had every further write
+        refused with HTTP 409 (`BackendWriteError`) — 11 KB into a buffer that
+        reported room for them — until the lifespan ran out an hour later. An
+        agent submitting a dozen dry runs at once filled that in a minute.
+        """
+        for uuid in uuids or []:
+            try:
+                self.client.buffers.delete(uuid)
+            except MessageException as exc:
+                if exc.status_code not in (404, 410):          # already gone is fine
+                    log.warning("%s: could not delete %s buffer %s: %s",
+                                record.handle, what, uuid, exc)
+            except Exception as exc:                          # never fail a poll for this
+                log.warning("%s: could not delete %s buffer %s: %s",
+                            record.handle, what, uuid, exc)
+
     def poll(self, record: JobRecord) -> JobRecord:
         job = self._job(record)
         raw = job.run_status.value if job.run_status is not None else "PENDING"
         status = _STATUS.get(raw, Status.PENDING)
+        if status.terminal and not record.status.terminal:
+            # The runtime has read its inputs for good. Outputs go too when the
+            # job did not complete: nothing will ever be collected from them.
+            self._release(job.ebin, "input", record)
+            if status is not Status.COMPLETED:
+                self._release(job.ebout, "output", record)
         update: dict = {"status": status, "transport_status": raw,
                         "transport_detail": job.run_desc or ""}
         if status.terminal:
@@ -293,6 +319,8 @@ class HapsBackend:
                     # application declares, and reading it again will not help.
                     raise OutputsLost(f"output {name!r} of {record.handle} is unreadable: "
                                       f"{exc}") from exc
+        # Collected and digested: the record now says what the buffers held.
+        self._release(job.ebout, "output", record)
         return record.model_copy(update={"outputs": outputs, "output_buffers": buffers,
                                          "destination": str(into), "collected_at": now(),
                                          "collection_error": None})

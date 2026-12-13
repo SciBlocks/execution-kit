@@ -181,3 +181,53 @@ def test_the_agent_tools_run_a_job_on_a_real_haps(stack, tmp_path, monkeypatch):
     assert "echo" in listed and "served" in listed, listed
     assert report.startswith("[COMPLETED]"), report
     assert (work / "run" / "args.txt").read_text().split() == ["bonjour", "0"]
+
+
+def _gone(backend, uuid, timeout=10):
+    """Deleted: 404, or state -1 during the ~2 s ebuffer keeps answering."""
+    from haps_client import MessageException
+    deadline = time.monotonic() + timeout
+    while time.monotonic() < deadline:
+        try:
+            state = backend.client.buffers.get(uuid).state
+        except MessageException as exc:
+            if exc.status_code in (404, 410):
+                return True
+            raise
+        if state is not None and int(state) < 0:
+            return True
+        time.sleep(0.3)
+    return False
+
+
+def test_buffers_are_released_once_nothing_will_read_them(backend, run_dir, tmp_path):
+    """A shared server counts live buffers against the account: keeping each
+    one for its full lifespan blocked every write after seven jobs."""
+    app = backend.application("echo", MIME_TYPE)
+    store = JobStore(tmp_path / "jobs")
+    record = store.save(backend.submit(app, {"text": "tidy", "delay_s": "0"},
+                                       {"inputs.tar.gz": {"h2.yaml": run_dir / "h2.yaml"}}))
+    job = backend._job(record)
+    (inp,), (out,) = job.ebin, job.ebout
+
+    deadline = time.monotonic() + 60
+    while not store.get(record.handle).settled:
+        assert time.monotonic() < deadline, store.get(record.handle).transport_status
+        collect(store, lambda r: backend, lambda r: tmp_path / "results")
+        time.sleep(0.3)
+
+    assert store.get(record.handle).collected
+    assert (tmp_path / "results" / "args.txt").read_text() == "tidy 0"
+    assert _gone(backend, inp), "input buffer kept after the job ended"
+    assert _gone(backend, out), "output buffer kept after collection"
+
+
+def test_a_cancelled_job_releases_its_output_buffers_too(backend, run_dir):
+    app = backend.application("echo", MIME_TYPE)
+    record = backend.submit(app, {"text": "slow", "delay_s": "30"},
+                            {"inputs.tar.gz": {"h2.yaml": run_dir / "h2.yaml"}})
+    (out,) = backend._job(record).ebout
+    backend.cancel(record)
+    record = _wait(backend, record)
+    assert record.status is Status.CANCELLED
+    assert _gone(backend, out)

@@ -126,7 +126,13 @@ when asked, and a host running a `Collector` collects them anyway.
   cluster queue measured in hours.
 - **Outputs are reserved before anyone knows their size.** Each output buffer
   reserves `output_reserve_mb` (1024 by default) at submission; a server may
-  cap a buffer lower (500 MB on one known server).
+  cap a buffer lower (500 MB on one known server). And live buffers count
+  against the account: on a shared test server, an account holding seven
+  output buffers of 256 MB had every further write refused (HTTP 409,
+  `BackendWriteError`) until they expired. So buffers are deleted as soon as
+  nothing will read them — inputs when the job ends, outputs once collected,
+  or at once if the job did not complete — and the reserve is best set close
+  to what the application actually writes.
 
 ## Development
 
